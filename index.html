@@ -201,7 +201,7 @@ const DP=[
 
 const DA=['Максим','Даня','Егор'];
 
-let items=[], payouts=[], cat={m:DM,c:DC,p:DP,a:DA},view='stock',flt='active',editId=null,selling=null;
+let items=[], payouts=[], cat={m:DM,c:DC,p:DP,a:DA}, view='stock',flt='active',editId=null,selling=null;
 let statYear='all', statMonth='all';
 let searchQuery = '', groupBy = 'none';
 let lv,lf,lg;
@@ -217,7 +217,39 @@ const tycoon=()=>`<svg class="mm" viewBox="0 0 100 130"><ellipse cx="45" cy="124
 <g class="arm"><path d="M62 50L74 70" stroke="#4b3bb0" stroke-width="7" stroke-linecap="round"/><circle cx="75" cy="72" r="3.5" fill="#f6cfa6"/>
 <circle class="cn" style="--x:-10px" cx="78" cy="76" r="3.2" fill="#ffd54a" stroke="#b8860b" stroke-width=".8"/><circle class="cn" style="--x:4px;animation-delay:.5s" cx="78" cy="76" r="3.2" fill="#ffd54a" stroke="#b8860b" stroke-width=".8"/><circle class="cn" style="--x:16px;animation-delay:1s" cx="78" cy="76" r="3.2" fill="#ffd54a" stroke="#b8860b" stroke-width=".8"/>
 <path d="M68 76Q60 90 70 100Q80 106 90 100Q96 88 84 76Q76 72 68 76Z" fill="#d4a017"/><path d="M70 76Q76 70 82 76" stroke="#8a6508" fill="none" stroke-width="2"/><text x="77" y="96" font-size="14" text-anchor="middle" fill="#7a5300" font-weight="700">₽</text></g></svg>`;
-const walker=(main,sub,pay)=>`<div class="walk ${pay?'pay':''}"><div class="bub"><b>${main}</b><span>${sub}</span></div>${['8%','34%','62%','88%'].map((l,i)=>`<i class="fz" style="left:${l};animation-delay:-${i*.9}s;top:${14+i%2*14}%">₽</i>`).join('')}<div class="mw ${pay?'rev':''}"><div class="fp">${tycoon()}</div></div></div>`;
+
+const moneyLevel = (profit) => {
+  if (profit < 10000) return 0;
+  if (profit >= 1000000) return 1;
+  const t = (profit - 10000) / 990000;
+  return 0.1 + 0.9 * Math.pow(t, 0.65);
+};
+
+const moneyPile = (level) => {
+  if (level <= 0) return '';
+  let out = '';
+  const billCount = Math.round(1 + level * 7);
+  for (let i = 0; i < billCount; i++) {
+    const w = 30 + (i / 8) * 14;
+    const y = (74 - i * 4).toFixed(1);
+    const x = ((50 - w) / 2).toFixed(1);
+    out += `<rect x="${x}" y="${y}" width="${w.toFixed(1)}" height="4" rx="1.2" fill="#7ec97e" stroke="#2d7a33" stroke-width="0.5"/>`;
+  }
+  const coinCount = Math.round(1 + level * 12);
+  const coinPos = [
+    [6,76],[15,78],[25,77],[35,78],[44,76],
+    [8,73],[18,74],[28,73],[38,74],
+    [4,80],[13,81],[22,80],[31,81],[41,80]
+  ];
+  for (let i = 0; i < coinCount && i < coinPos.length; i++) {
+    const [cx, cy] = coinPos[i];
+    out += `<ellipse cx="${cx}" cy="${cy}" rx="3" ry="2.2" fill="#ffd54a" stroke="#b8860b" stroke-width="0.5"/>`;
+  }
+  if (level > 0.6) out += `<text x="38" y="40" font-size="10" fill="#fff" style="filter:drop-shadow(0 0 3px #ffd54a)">✦</text>`;
+  return `<svg viewBox="0 0 50 85" preserveAspectRatio="xMidYMax meet" style="position:absolute;right:12px;bottom:36px;width:52px;z-index:1;pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,0.3));">${out}</svg>`;
+};
+
+const walker=(main,sub,pay,pileLevel=0)=>`<div class="walk ${pay?'pay':''}"><div class="bub"><b>${main}</b><span>${sub}</span></div>${moneyPile(pileLevel)}${['8%','34%','62%','88%'].map((l,i)=>`<i class="fz" style="left:${l};animation-delay:-${i*.9}s;top:${14+i%2*14}%">₽</i>`).join('')}<div class="mw ${pay?'rev':''}"><div class="fp">${tycoon()}</div></div></div>`;
 const totalProfit=()=>items.filter(i=>i.s!=null).reduce((s,i)=>s+i.s-cost(i),0);
 const mood=x=>x>=1e6?'Я богат как никогда!':x>=5e5?'Золото рекой!':x>=1e5?'Дела идут отлично':x>0?'Копеечка к копеечке':'Пока пусто, но я верю в вас';
 const payBanner=()=>{const t=payouts.reduce((s,p)=>s+p.amount,0),r=totalProfit()-t;return walker('Выплачено: '+rub(t),'Осталось в деле: '+rub(r),1)};
@@ -228,7 +260,6 @@ const svg=(c,k)=>{const g='g'+Math.random().toString(36).slice(2,7);return `<svg
 const pic=i=>{const n=(i.m||'').toLowerCase(),c=CL[(i.mc||'').toLowerCase()]||(/black/.test(n)?CL.black:'#4a6cf7');return `<span class="pic">${svg(c,/ps5/.test(n)?'ps':/pad/.test(n)?'pad':'')}</span>`};
 const cnt=(el,q)=>{const to=+el.dataset.cnt,u=el.dataset.u,fmt=v=>u?Math.round(v)+' '+u:rub(v);if(q)return el.textContent=fmt(to);const t0=performance.now();(function f(n){const x=Math.min((n-t0)/800,1);el.textContent=fmt(to*(1-Math.pow(1-x,3)));if(x<1)requestAnimationFrame(f)})(t0)};
 const hero=()=>{const a=items.filter(i=>i.s==null),pf=items.filter(i=>i.s!=null).reduce((s,i)=>s+i.s-cost(i),0);return `<div class="hero"><div class="fls">${svg('#fff')+svg('#cfe0ff')+svg('#e4d9ff')}</div><h1>Учёт телефонов</h1><p>Остатки, кешбек и прибыль</p><div class="hs"><div><b data-cnt="${a.reduce((s,i)=>s+(i.qty||1),0)}" data-u="шт.">0</b><span>В остатках</span></div><div><b data-cnt="${a.reduce((s,i)=>s+cost(i),0)}">0</b><span>Заморожено</span></div><div><b data-cnt="${pf}">0</b><span>Прибыль</span></div></div></div>`};
-
 
 const got=i=>i.g!=null?i.g:!!i.k;
 const status=i=>i.s!=null?['sold','Продан']:got(i)?['hand','На руках']:(i.a&&i.a<=today())?['pvz','Ждёт в ПВЗ']:['way','В пути'];
@@ -683,7 +714,7 @@ function vStats(){
      praiseHtml = `<div class="praise-box">⭐ ВАУ ТЫ МОЛОДЕЦ ЭТО ТОЛЬКО НАЧАЛО ⭐</div>`;
  }
  
- return `<h2>Статистика</h2>${walker(rub(profit),mood(profit))}${praiseHtml}${exportBtn}${filterHtml}<div class="tiles">${tiles}</div>${bars?`<h3>Прибыль по месяцам (выбранный период)</h3><div class="bars">${bars}</div>`:''}`;
+ return `<h2>Статистика</h2>${walker(rub(profit),mood(profit),false,moneyLevel(profit))}${praiseHtml}${exportBtn}${filterHtml}<div class="tiles">${tiles}</div>${bars?`<h3>Прибыль по месяцам (выбранный период)</h3><div class="bars">${bars}</div>`:''}`;
 }
 
 function exportToExcel() {
@@ -827,7 +858,7 @@ $('#app').addEventListener('click',async e=>{
  }
  if(a==='add_c'){const x=fl(v('np'));if(!v('nn')||isNaN(x))return warn('Введи название и процент');cat.c.push({n:v('nn'),pct:x});await sv('c');return render()}
  if(a==='add_p'){const x=fl(v('pq'));if(!v('pa')||isNaN(x))return warn('Введи адрес и процент');cat.p.push({a:v('pa'),pct:x,k:'',k2:''});await sv('p');return render()}
- if(a.startsWith('del_')){const k=a.slice(4);if(await ask('Удалить из каталога?')){cat[k].splice(+b.dataset.i,1);await sv(k);render()}return}
+ if(a.startsWith('del_') && a !== 'del_payout'){const k=a.slice(4);if(await ask('Удалить из каталога?')){cat[k].splice(+b.dataset.i,1);await sv(k);render()}return}
  
  if(a==='bk_exp'){const j=JSON.stringify({v:1,items,payouts,cat});try{await navigator.clipboard.writeText(j);warn('Копия скопирована. Сохраните её в заметки.')}catch(err){$('#bk').value=j;$('#bk').select();warn('Скопируйте текст из поля вручную.')}return}
  if(a==='bk_imp'){let d;try{d=JSON.parse($('#bk').value)}catch(err){return warn('Не похоже на копию')}if(!d||!Array.isArray(d.items))return warn('Не похоже на копию');if(!await ask('Добавить и обновить записи из копии?'))return;for(const i of d.items){const o=items.findIndex(x=>x.id===i.id);o<0?items.push(i):items[o]=i;await save(i)}for(const q of d.payouts||[])if(!payouts.some(x=>x.id===q.id)){payouts.push(q);await savePayout(q)}if(d.cat){cat={...cat,...d.cat};for(const k of['m','c','p','a'])await sv(k)}render();warn('Готово.');return}
